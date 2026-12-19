@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  fetchTweet, transcribeVideo,
+  fetchTweet, transcribeVideo, twitterBackend,
   fetchUserProfile, fetchUserAbout, fetchUserTweets, fetchUserFollowers, fetchUserFollowing,
   fetchUserMentions, searchUsers, fetchVerifiedFollowers, checkFollowRelationship,
   fetchTweetReplies, fetchTweetRepliesV2, fetchTweetQuotes, fetchTweetRetweeters,
@@ -31,7 +31,12 @@ const packageJson = JSON.parse(
 const TWITTER_API_KEY = process.env.TWITTER_API_KEY;
 const XQUIK_API_KEY = process.env.XQUIK_API_KEY;
 
-if (!TWITTER_API_KEY && !XQUIK_API_KEY) {
+if (twitterBackend() === "blipbird") {
+  if (!process.env.BLIPBIRD_API_KEY?.trim()) {
+    console.error("BLIPBIRD_API_KEY is required for TWITTER_BACKEND=blipbird");
+    process.exit(1);
+  }
+} else if (!TWITTER_API_KEY && !XQUIK_API_KEY) {
   console.error("TWITTER_API_KEY or XQUIK_API_KEY environment variable is required");
   process.exit(1);
 }

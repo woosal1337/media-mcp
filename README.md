@@ -35,7 +35,7 @@ Result: the agent has ears on every video, eyes only where ears fail. Minimum fr
 
 The LLM never scrapes HTML or parses DOM. Every tool calls a purpose-built API and returns structured, LLM-ready text.
 
-**For text data** (tweets, profiles, trends): one REST call to TwitterAPI.io by default, parsed into formatted output. Set `TWITTER_BACKEND=xquik` with `XQUIK_API_KEY` to use Xquik for overlapping read tools.
+**For X reads** set `TWITTER_BACKEND=blipbird` and `BLIPBIRD_API_KEY` to use the compatible read endpoints. TwitterAPI.io has discontinued service. Existing Xquik settings still work independently.
 
 **For transcription** (tweet videos, YouTube, Instagram reels): the pipeline downloads media to the shared cache, extracts audio with ffmpeg (16kHz mono WAV), transcribes with whisper-cli using `-ojf` (output-json-full) to preserve per-token probabilities, then returns a LLM-readable transcript with inline `⟨token p=0.XX⟩` markers plus summary blocks for uncertainty zones and demonstrative phrases. For YouTube, captions are tried first (instant) — Whisper is only the fallback.
 
@@ -87,13 +87,13 @@ See [`SKILL.md`](./SKILL.md) for the full pipeline details, tool reference, and 
 ### npx (fastest)
 
 ```bash
-TWITTER_API_KEY=your_key npx media-mcp
+TWITTER_BACKEND=blipbird BLIPBIRD_API_KEY=your_key npx media-mcp
 ```
 
 Or register it with Claude Code in one command:
 
 ```bash
-claude mcp add media-mcp -e TWITTER_API_KEY=your_key -- npx media-mcp
+claude mcp add media-mcp -e TWITTER_BACKEND=blipbird -e BLIPBIRD_API_KEY=your_key -- npx media-mcp
 ```
 
 The Whisper base model downloads automatically on first transcription into `~/.media-mcp/models/`. ffmpeg, whisper-cli, and yt-dlp still need to be installed (see Prerequisites).
@@ -102,7 +102,7 @@ The Whisper base model downloads automatically on first transcription into `~/.m
 
 ```bash
 docker run -i --rm \
-  -e TWITTER_API_KEY=your_key \
+  -e TWITTER_BACKEND=blipbird -e BLIPBIRD_API_KEY=your_key \
   -v media-mcp-data:/data \
   ghcr.io/woosal1337/media-mcp
 ```
@@ -130,7 +130,8 @@ Create `.env`:
 ```bash
 cp .env.example .env
 # Edit with your keys:
-# TWITTER_API_KEY=your_twitterapi_io_key
+# TWITTER_BACKEND=blipbird
+# BLIPBIRD_API_KEY=your_blipbird_key
 # Optional Xquik backend for overlapping read tools:
 # TWITTER_BACKEND=xquik
 # XQUIK_API_KEY=your_xquik_key
@@ -150,7 +151,7 @@ cp .env.example .env
 | [ffmpeg](https://ffmpeg.org/) | Yes | Audio extraction + frame extraction | `brew install ffmpeg` |
 | [whisper-cli](https://github.com/ggerganov/whisper.cpp) | Yes | Local audio transcription | `brew install whisper-cpp` |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Yes | Video downloads from YouTube + others | `brew install yt-dlp` |
-| [TwitterAPI.io](https://twitterapi.io/) key | Yes, unless using Xquik for read-only tools | Powers all Twitter/X tools | [twitterapi.io](https://twitterapi.io/) |
+| Blipbird key | Only for `TWITTER_BACKEND=blipbird` | Compatible X reads | [Supported endpoints and costs](https://blipbird.com/docs/twitterapi-io) |
 | [Xquik](https://xquik.com/) key | Optional | Powers overlapping read-only Twitter/X tools | [xquik.com](https://xquik.com/) |
 | [Cobalt](https://github.com/imputnet/cobalt) instance | Optional | Instagram downloads | See [Cobalt setup](#cobalt-setup) |
 
@@ -167,8 +168,8 @@ Add to `~/.claude/settings.json`:
       "command": "node",
       "args": ["/absolute/path/to/media-mcp/dist/index.js"],
       "env": {
-        "TWITTER_API_KEY": "your_key",
-        "TWITTER_BACKEND": "twitterapi",
+        "BLIPBIRD_API_KEY": "your_key",
+        "TWITTER_BACKEND": "blipbird",
         "WHISPER_MODEL_PATH": "/absolute/path/to/media-mcp/models/ggml-base.bin",
         "COBALT_API_URL": "http://localhost:9000",
         "COBALT_API_KEY": "your_cobalt_key",
@@ -188,8 +189,9 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 
 | Variable | Required | Description |
 |---|---|---|
-| `TWITTER_API_KEY` | Yes, unless `TWITTER_BACKEND=xquik` | API key from [twitterapi.io](https://twitterapi.io/) |
-| `TWITTER_BACKEND` | No | `twitterapi` by default. Use `xquik` for overlapping read tools. When only `XQUIK_API_KEY` is set, the server picks `xquik` on its own. |
+| `TWITTER_API_KEY` | Legacy | Original host only |
+| `BLIPBIRD_API_KEY` | With `TWITTER_BACKEND=blipbird` | Separate key for metered reads |
+| `TWITTER_BACKEND` | No | `twitterapi` by default. Use `blipbird` or `xquik` for overlapping read tools. When only `XQUIK_API_KEY` is set, the server picks `xquik` on its own. |
 | `XQUIK_API_KEY` | Required when `TWITTER_BACKEND=xquik` | API key from [Xquik](https://xquik.com/) |
 | `XQUIK_BASE_URL` | No | Xquik API base URL, defaults to `https://xquik.com/api/v1` |
 | `WHISPER_MODEL_PATH` | No | Path to a Whisper model. When unset and no local model exists, the base model is downloaded automatically on first use |
@@ -204,14 +206,14 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 
 ### Twitter/X — 26 tools
 
-TwitterAPI.io is the default backend for all Twitter/X tools. Set `TWITTER_BACKEND=xquik` with `XQUIK_API_KEY` to send the overlapping read tools to [Xquik](https://xquik.com/) instead. Both backends return the same tool output, so nothing else changes.
+The table below describes the original TwitterAPI.io and Xquik backends. Blipbird supports the overlapping read tools except `get_user_about`. This adapter rejects the TwitterAPI.io-only row locally. Search uses Latest. Thread and article expansion can make additional metered requests.
 
 | Backend coverage | Tools |
 |---|---|
 | Either backend | `get_tweet`, `get_user_profile`, `get_user_about`, `get_user_tweets`, `get_user_followers`, `get_user_following`, `get_verified_followers`, `get_user_mentions`, `get_tweet_replies`, `get_tweet_quotes`, `get_tweet_retweeters`, `search_tweets`, `search_users`, `check_follow_relationship`, `get_trends` |
 | TwitterAPI.io only | `get_tweet_replies_v2`, `get_list_timeline`, `get_community_tweets`, `get_space_detail`, `get_bookmarks`, the 3 monitor tools, the 3 filter-rule tools |
 
-A TwitterAPI.io-only tool throws a clear error when you run `TWITTER_BACKEND=xquik` without `TWITTER_API_KEY`. Set both keys to use every tool and still read through Xquik.
+No key is automatically migrated to another provider.
 
 #### Fetching tweets
 
